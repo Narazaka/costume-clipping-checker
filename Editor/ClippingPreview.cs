@@ -51,7 +51,7 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
         public void Show(ClippingResult result)
         {
             _avatar.SetPose(result.Pose);
-            var (vertices, normals) = _avatar.Bake(_avatar.Body);
+            var vertices = _avatar.Bake(_avatar.Body).vertices;
             var clipped = result.Parts.SelectMany(p => p.Vertices).ToHashSet();
             var triangles = _avatar.Triangles[_avatar.Body];
             var marked = new List<int>();
@@ -78,9 +78,9 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
                 var nearest = largest.OrderBy(i => (vertices[i] - center).sqrMagnitude).First();
                 _center = vertices[nearest];
                 _size *= 0.35f;
-                var normal = normals[nearest];
-                _yaw = Mathf.Atan2(normal.x, normal.z) * Mathf.Rad2Deg;
-                _pitch = Mathf.Clamp(Mathf.Asin(normal.y) * Mathf.Rad2Deg, -60, 60);
+                var view = result.Parts[0].View;
+                _yaw = Mathf.Atan2(view.x, view.z) * Mathf.Rad2Deg;
+                _pitch = Mathf.Clamp(Mathf.Asin(view.y) * Mathf.Rad2Deg, -89, 89);
             }
 
             _dirty = true;

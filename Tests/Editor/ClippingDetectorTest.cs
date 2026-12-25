@@ -75,6 +75,26 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor.Tests
         }
 
         [Test]
+        public void SkinHiddenByClothTouchingIt_DoesNotClip()
+        {
+            using var detector = new ClippingDetector(_scene, Triangles(), new[] { Triangles(), Triangles() }, 1);
+            detector.SetCovered(Tube(0.05f), Normals(), new[] { Cloth(0.06f), Cloth(0.065f) }, new bool[Rings * Sides]);
+
+            Assert.That(detector.Detect(Tube(0.05f), Normals(), new[] { Cloth(0.045f), Cloth(0.0506f) }), Is.Empty);
+        }
+
+        [Test]
+        public void Views_ContainOnlyDirectionsThatSeeTheSkin()
+        {
+            foreach (var hit in Detect(Cloth(0.06f), Cloth(0.045f)))
+            {
+                var seen = ClippingDetector.ViewDirections.Where((_, i) => (hit.Views >> i & 1) != 0).ToArray();
+                Assert.That(seen, Is.Not.Empty);
+                Assert.That(seen.Min(d => Vector3.Dot(d, Normals()[hit.Vertex])), Is.GreaterThan(0));
+            }
+        }
+
+        [Test]
         public void SkinNotCoveredAtRest_DoesNotClip()
         {
             Assert.That(Detect(Cloth(0.15f), Cloth(0.045f)), Is.Empty);

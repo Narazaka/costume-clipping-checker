@@ -38,8 +38,10 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
     public sealed class ClippingPart
     {
         public SkinnedMeshRenderer Cloth { get; internal set; }
-        /// <summary>貫通した肌の面積（cm²）</summary>
+        /// <summary>貫通した肌が、いちばんよく見える向きから見える面積（cm²）</summary>
         public float Area { get; internal set; }
+        /// <summary>いちばんよく見える向き（体から見る側へ）</summary>
+        public Vector3 View { get; internal set; }
         /// <summary>肌から服までの深さの最大（mm）</summary>
         public float Depth { get; internal set; }
         /// <summary>貫通した肌のいちばん多い部位</summary>

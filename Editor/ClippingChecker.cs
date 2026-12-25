@@ -49,17 +49,23 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
 
             Vector3[][] BakeClothes() => avatar.Clothes.Select(c => avatar.Bake(c).vertices).ToArray();
 
+            // いちばんよく見える向きと、そこから見える面積
+            (Vector3 direction, float area) BestView(IEnumerable<ClippingDetector.Hit> hits) => ClippingDetector.ViewDirections.Select((d, i) =>
+                (d, hits.Where(h => (h.Views >> i & 1) != 0).Sum(h => areas[h.Vertex] * Vector3.Dot(normals[h.Vertex], d))))
+                .Aggregate((a, b) => b.Item2 > a.Item2 ? b : a);
+
             ClippingResult Summarize(CheckPose pose, List<ClippingDetector.Hit> hits) => new ClippingResult
             {
                 Pose = pose,
-                Parts = hits.GroupBy(h => h.Cloth).Select(g => new ClippingPart
+                Parts = hits.GroupBy(h => h.Cloth).Select(g => (g, view: BestView(g))).Select(x => new ClippingPart
                 {
-                    Cloth = avatar.SourceClothes[g.Key],
-                    Area = g.Sum(h => areas[h.Vertex]) * 1e4f,
-                    Depth = g.Max(h => h.Depth) * 1e3f,
-                    Bone = g.GroupBy(h => avatar.BoneOf(h.Vertex)).OrderByDescending(b => b.Count()).First().Key,
-                    Sways = g.Count(h => avatar.IsSwaying(h.Cloth, h.Triangle)) * 2 > g.Count(),
-                    Vertices = g.Select(h => h.Vertex).ToArray(),
+                    Cloth = avatar.SourceClothes[x.g.Key],
+                    Area = x.view.area * 1e4f,
+                    View = x.view.direction,
+                    Depth = x.g.Max(h => h.Depth) * 1e3f,
+                    Bone = x.g.GroupBy(h => avatar.BoneOf(h.Vertex)).OrderByDescending(b => b.Count()).First().Key,
+                    Sways = x.g.Count(h => avatar.IsSwaying(h.Cloth, h.Triangle)) * 2 > x.g.Count(),
+                    Vertices = x.g.Select(h => h.Vertex).ToArray(),
                 }).OrderByDescending(p => p.Area).ToList(),
             };
         }

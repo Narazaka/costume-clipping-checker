@@ -34,6 +34,8 @@ https://github.com/Narazaka/costume-clipping-checker/releases/latest から `net
 - 肌の外側に服が無く、すぐ下（体の高さの約2%以内）に服がある
 - いずれかの方向から見える（曲げた関節の内側などに隠れた所は数えない）
 
+面積は、いちばんよく見える向きから見える分です。
+
 直立時から貫通している所は「直立」に出し、ほかの姿勢では数えません。
 
 ### Modular Avatarの扱い

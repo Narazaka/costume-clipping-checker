@@ -26,7 +26,8 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
         /// <summary>肌をかすめる方向（約80度より浅い）からの見通しは数えない</summary>
         const float MinViewDot = 0.17f;
 
-        static readonly Vector3[] ViewDirections = Enumerable.Range(0, 60).Select(i =>
+        /// <summary>肌の点を見る向き。<see cref="Hit.Views"/> の各ビットに対応する</summary>
+        public static readonly Vector3[] ViewDirections = Enumerable.Range(0, 60).Select(i =>
         {
             var y = 1 - (i + 0.5f) / 30f;
             var radius = Mathf.Sqrt(1 - y * y);
@@ -40,17 +41,19 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
             public readonly int Cloth;
             public readonly int Triangle;
             public readonly float Depth;
+            /// <summary>この点が見える向き</summary>
+            public readonly ulong Views;
 
-            public Hit(int vertex, int cloth, int triangle, float depth)
+            public Hit(int vertex, int cloth, int triangle, float depth, ulong views)
             {
                 Vertex = vertex;
                 Cloth = cloth;
                 Triangle = triangle;
                 Depth = depth;
+                Views = views;
             }
         }
 
-        readonly PhysicsScene _physics;
         readonly float _unit;
         readonly Solid _body;
         readonly Solid[] _clothes;
@@ -62,7 +65,6 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
         /// <param name="unit">距離の基準。体の高さ1mのときに1</param>
         public ClippingDetector(Scene scene, int[] bodyTriangles, IEnumerable<int[]> clothTriangles, float unit)
         {
-            _physics = scene.GetPhysicsScene();
             _unit = unit;
             _queriesHitBackfaces = Physics.queriesHitBackfaces;
             Physics.queriesHitBackfaces = true;
@@ -98,18 +100,20 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
             {
                 var (position, normal) = (vertices[vertex], normals[vertex]);
                 if (_clippedAtRest?.Contains(vertex) == true) continue;
-                if (Cast(position, normal, SkinOffset, CoverDistance)) continue;
+                if (CastClothes(position, normal, CoverDistance)) continue;
                 Hit? nearest = null;
                 foreach (var cloth in covers)
                 {
                     if (_clothes[cloth].Collider.Raycast(Ray(position, -normal, 0), out var hit, ClipDepth * _unit) &&
                         !(nearest?.Depth <= hit.distance))
                     {
-                        nearest = new Hit(vertex, cloth, hit.triangleIndex, hit.distance);
+                        nearest = new Hit(vertex, cloth, hit.triangleIndex, hit.distance, 0);
                     }
                 }
 
-                if (nearest?.Depth >= MinClipDepth * _unit && IsVisible(position, normal)) hits.Add(nearest.Value);
+                if (!(nearest?.Depth >= MinClipDepth * _unit)) continue;
+                var views = Views(position, normal);
+                if (views != 0) hits.Add(new Hit(vertex, nearest.Value.Cloth, nearest.Value.Triangle, nearest.Value.Depth, views));
             }
 
             return hits;
@@ -121,20 +125,26 @@ namespace Narazaka.VRChat.CostumeClippingChecker.Editor
             foreach (var solid in _clothes.Append(_body)) solid.Dispose();
         }
 
-        bool IsVisible(Vector3 position, Vector3 normal)
+        ulong Views(Vector3 position, Vector3 normal)
         {
             var skin = position + normal * (SkinOffset * _unit);
-            return ViewDirections.Any(d => Vector3.Dot(d, normal) > MinViewDot && !Cast(skin, d, 0, ViewDistance));
+            var views = 0ul;
+            for (var i = 0; i < ViewDirections.Length; i++)
+            {
+                var direction = ViewDirections[i];
+                if (Vector3.Dot(direction, normal) > MinViewDot &&
+                    !_body.Collider.Raycast(Ray(skin, direction, 0), out _, ViewDistance * _unit) &&
+                    !CastClothes(position, direction, ViewDistance)) views |= 1ul << i;
+            }
+
+            return views;
         }
 
         Ray Ray(Vector3 position, Vector3 direction, float offset) =>
             new Ray(position + direction * (offset * _unit), direction);
 
-        /// <summary>
-        /// 体か服に当たるか。RaycastHit を受け取らない Raycast は、queriesHitBackfaces が true でも面の裏側に当たらない
-        /// </summary>
-        bool Cast(Vector3 position, Vector3 direction, float offset, float distance) =>
-            _physics.Raycast(position + direction * (offset * _unit), direction, out _, distance * _unit);
+        bool CastClothes(Vector3 position, Vector3 direction, float distance) =>
+            _clothes.Any(c => c.Collider.Raycast(Ray(position, direction, 0), out _, distance * _unit));
 
         void Place(Vector3[] vertices, IReadOnlyList<Vector3[]> clothes)
         {
