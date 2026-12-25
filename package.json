@@ -1,6 +1,6 @@
 {
   "name": "net.narazaka.vrchat.costume-clipping-checker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "Costume Clipping Checker",
   "description": "アバターに一般的な姿勢を取らせて、衣装の貫通（体が服を突き抜ける所）を調べるツール",
   "author": {

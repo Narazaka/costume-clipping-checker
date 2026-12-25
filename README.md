@@ -52,6 +52,7 @@ https://github.com/Narazaka/costume-clipping-checker/releases/latest から `net
 
 ## 更新履歴
 
+- 0.1.1: 外から見えない所を貫通と数えていたのを修正。面積を、いちばんよく見える向きから見える分に変更
 - 0.1.0: リリース
 
 ## License
